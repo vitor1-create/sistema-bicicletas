@@ -1,0 +1,168 @@
+const readline = require("readline");
+
+class Bicicleta {
+    constructor(modelo, status = "Disponível") {
+        this.modelo = modelo;
+        this.status = status;
+    }
+}
+
+class Estacao {
+    constructor(nome, localizacao, vagas) {
+        this.nome = nome;
+        this.localizacao = localizacao;
+        this.vagas = Number(vagas);
+        this.bicicletas = [];
+    }
+
+    adicionarBicicleta(bike) {
+        if (this.bicicletas.length < this.vagas) {
+            this.bicicletas.push(bike);
+            return true;
+        }
+        return false;
+    }
+
+    removerBicicleta(modelo) {
+        const index = this.bicicletas.findIndex(b => b.modelo === modelo);
+        return index !== -1 ? this.bicicletas.splice(index, 1)[0] : null;
+    }
+}
+
+class SistemaController {
+    constructor() {
+        this.estacoes = [];
+    }
+
+    cadastrarEstacao(nome, localizacao, vagas) {
+        this.estacoes.push(new Estacao(nome, localizacao, vagas));
+        console.log("✅ Estação cadastrada com sucesso!");
+    }
+
+    cadastrarBicicleta(modelo, nomeEstacao) {
+        const estacao = this.estacoes.find(e => e.nome === nomeEstacao);
+        if (!estacao) return console.log("❌ Estação não encontrada.");
+
+        if (estacao.adicionarBicicleta(new Bicicleta(modelo))) {
+            console.log("✅ Bicicleta cadastrada na estação.");
+        } else {
+            console.log("❌ Estação sem vagas.");
+        }
+    }
+
+    listarEstacoes() {
+        console.log("\n🏢 ESTAÇÕES");
+        if (this.estacoes.length === 0) return console.log("Nenhuma estação cadastrada.");
+        
+        this.estacoes.forEach((e, i) => {
+            console.log(`${i + 1}. Nome: ${e.nome} | Local: ${e.localizacao} | Vagas: ${e.vagas} | Bikes: ${e.bicicletas.length}`);
+        });
+    }
+
+    listarBicicletas(apenasDisponiveis = false) {
+        console.log(apenasDisponiveis ? "\n🚲 DISPONÍVEIS" : "\n🚲 TODAS AS BICICLETAS");
+        let encontrou = false;
+
+        this.estacoes.forEach(estacao => {
+            estacao.bicicletas.forEach(bike => {
+                if (!apenasDisponiveis || bike.status === "Disponível") {
+                    encontrou = true;
+                    console.log(`- Modelo: ${bike.modelo} | Status: ${bike.status} | Estação: ${estacao.nome}`);
+                }
+            });
+        });
+        if (!encontrou) console.log("Nenhuma bicicleta encontrada.");
+    }
+
+    alterarStatusBike(modelo, statusAtual, novoStatus, msgSucesso) {
+        for (const estacao of this.estacoes) {
+            const bike = estacao.bicicletas.find(b => b.modelo === modelo && b.status === statusAtual);
+            if (bike) {
+                bike.status = novoStatus;
+                console.log(`✅ ${msgSucesso}`);
+                return;
+            }
+        }
+        console.log("❌ Bicicleta não encontrada ou indisponível.");
+    }
+
+    transferirBicicleta(modelo, origemNome, destinoNome) {
+        const origem = this.estacoes.find(e => e.nome === origemNome);
+        const destino = this.estacoes.find(e => e.nome === destinoNome);
+
+        if (!origem || !destino) return console.log("❌ Estação inválida.");
+        if (destino.bicicletas.length >= destino.vagas) return console.log("❌ Estação destino cheia.");
+
+        const bike = origem.removerBicicleta(modelo);
+        if (!bike) return console.log("❌ Bicicleta não encontrada nesta estação.");
+
+        destino.adicionarBicicleta(bike);
+        console.log("✅ Bicicleta transferida com sucesso.");
+    }
+}
+
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+const perguntar = (texto) => new Promise(resolve => rl.question(texto, resolve));
+
+const sistema = new SistemaController();
+
+async function menu() {
+    while (true) {
+        console.log(`
+=================================
+🚲 SISTEMA DE BICICLETAS
+=================================
+1 - Cadastrar estação      2 - Cadastrar bicicleta
+3 - Registrar empréstimo   4 - Registrar devolução
+5 - Listar todas as bikes  6 - Listar estações
+7 - Transferir bicicleta   8 - Listar disponíveis
+9 - Sair`);
+
+        const opcao = await perguntar("\nEscolha uma opção: ");
+        if (opcao === "1") {
+            sistema.cadastrarEstacao(
+                await perguntar("Nome da estação: "),
+                await perguntar("Localização: "),
+                await perguntar("Quantidade de vagas: ")
+            );
+        } 
+        else if (opcao === "2") {
+            sistema.cadastrarBicicleta(
+                await perguntar("Modelo da bike: "),
+                await perguntar("Nome da estação: ")
+            ); 
+        } 
+        else if (opcao === "3") {
+            sistema.alterarStatusBike(await perguntar("Modelo da bike: "), "Disponível", "Emprestada", "Bicicleta emprestada.");
+        } 
+        else if (opcao === "4") {
+            sistema.alterarStatusBike(await perguntar("Modelo da bike: "), "Emprestada", "Disponível", "Bicicleta devolvida.");
+        } 
+        else if (opcao === "5") {
+            sistema.listarBicicletas(false);
+        } 
+        else if (opcao === "6") {
+            sistema.listarEstacoes();
+        } 
+        else if (opcao === "7") {
+            sistema.transferirBicicleta(
+                await perguntar("Modelo da bike: "),
+                await perguntar("Estação de origem: "),
+                await perguntar("Estação de destino: ")
+            );
+        } 
+        else if (opcao === "8") {
+            sistema.listarBicicletas(true);
+        } 
+        else if (opcao === "9") {
+            console.log("✅ Encerrando sistema.");
+            rl.close();
+            return;
+        } 
+        else {
+            console.log("❌ Opção inválida.");
+        }
+   }
+}
+
+menu();
